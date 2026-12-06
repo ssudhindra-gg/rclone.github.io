@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>rclone Field Notes — an unofficial quick reference</title>
+  <meta name="description" content="An unofficial, practical cheat sheet for rclone: install, configure remotes, copy, sync, mount, filter and schedule.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f766e'/><path d='M9 20a5 5 0 0 1 1-9.9A7 7 0 0 1 23.5 12 4 4 0 0 1 23 20Z' fill='white'/></svg>">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="./">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>rclone <em>field notes</em></span>
+      </a>
+      <nav class="top-nav" aria-label="Sections">
+        <a href="#install">Install</a>
+        <a href="#remotes">Remotes</a>
+        <a href="#commands">Commands</a>
+        <a href="#flags">Flags</a>
+        <a href="#filters">Filters</a>
+        <a href="#recipes">Recipes</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Unofficial quick reference</p>
+        <h1>Move data between clouds with one command line tool.</h1>
+        <p class="lede">
+          rclone copies, syncs and mounts files across more than 70 storage backends:
+          S3, Google Drive, Azure Blob, SFTP, your local disk and many more.
+          This page collects the commands and flags you reach for every day.
+        </p>
+        <div class="search">
+          <label for="filter" class="visually-hidden">Filter commands</label>
+          <input id="filter" type="search" placeholder="Filter commands and flags, e.g. sync, mount, bwlimit…" autocomplete="off">
+          <span id="filter-count" class="filter-count" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <aside class="notice">
+        <strong>Not affiliated with the rclone project.</strong>
+        These are personal notes. For the full, authoritative documentation, see
+        <a href="https://rclone.org/docs/" rel="noopener">rclone.org/docs</a>.
+      </aside>
+
+      <!-- INSTALL -->
+      <section id="install" class="block">
+        <h2>Install</h2>
+        <div class="grid three">
+          <div class="card" data-search="windows winget scoop choco install">
+            <h3>Windows</h3>
+            <pre><code>winget install Rclone.Rclone</code></pre>
+            <p class="muted">Or <code>scoop install rclone</code> / <code>choco install rclone</code>.</p>
+          </div>
+          <div class="card" data-search="macos brew homebrew install">
+            <h3>macOS</h3>
+            <pre><code>brew install rclone</code></pre>
+            <p class="muted">For <code>mount</code>, install macFUSE too.</p>
+          </div>
+          <div class="card" data-search="linux curl script install">
+            <h3>Linux</h3>
+            <pre><code>sudo -v ; curl https://rclone.org/install.sh | sudo bash</code></pre>
+            <p class="muted">Or use your distro's package manager.</p>
+          </div>
+        </div>
+        <p>Check it worked: <code>rclone version</code>. Upgrade later with <code>rclone selfupdate</code>.</p>
+      </section>
+
+      <!-- REMOTES -->
+      <section id="remotes" class="block">
+        <h2>Set up remotes</h2>
+        <p>
+          A <strong>remote</strong> is a named storage location. You refer to it as
+          <code>name:path</code>. A plain path such as <code>/data</code> or <code>C:\data</code> is your local disk.
+        </p>
+        <div class="grid two">
+          <div class="card" data-search="config interactive wizard new remote">
+            <h3>Interactive wizard</h3>
+            <pre><code>rclone config</code></pre>
+            <p class="muted">Choose <kbd>n</kbd> for a new remote, pick a backend and answer the prompts.</p>
+          </div>
+          <div class="card" data-search="config file location show path">
+            <h3>Where is my config?</h3>
+            <pre><code>rclone config file
+rclone config show</code></pre>
+            <p class="muted">Use <code>--config path/to/rclone.conf</code> to point at another file.</p>
+          </div>
+          <div class="card" data-search="environment variables env config s3 no file">
+            <h3>Config from environment variables</h3>
+            <pre><code>export RCLONE_CONFIG_MYS3_TYPE=s3
+export RCLONE_CONFIG_MYS3_PROVIDER=AWS
+export RCLONE_CONFIG_MYS3_ENV_AUTH=true
+rclone lsd mys3:</code></pre>
+            <p class="muted">Handy in containers and CI, where you don't want a config file.</p>
+          </div>
+          <div class="card" data-search="connection string on the fly backend inline">
+            <h3>On-the-fly remotes</h3>
+            <pre><code>rclone lsd :s3,provider=AWS,env_auth=true:my-bucket</code></pre>
+            <p class="muted">A connection string configures a backend inline, with no saved remote.</p>
+          </div>
+          <div class="card wide" data-search="crypt encrypt encryption password">
+            <h3>Encrypt with <code>crypt</code></h3>
+            <p>
+              Create a second remote of type <code>crypt</code> that wraps a folder on an existing remote,
+              for example <code>gdrive:encrypted</code>. Anything you copy to the crypt remote is encrypted
+              before it leaves your machine, file names included.
+            </p>
+            <pre><code>rclone copy ~/private secret:      # secret = crypt remote over gdrive:encrypted</code></pre>
+            <p class="muted">Keep your crypt password and salt somewhere safe. Without them the data can't be recovered.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMMANDS -->
+      <section id="commands" class="block">
+        <h2>Everyday commands</h2>
+        <div class="table-wrap">
+          <table class="ref" id="cmd-table">
+            <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>rclone lsd remote:</code></td><td>List top-level directories (or buckets).</td></tr>
+              <tr><td><code>rclone ls remote:path</code></td><td>List every object with its size, recursively.</td></tr>
+              <tr><td><code>rclone lsf remote:path</code></td><td>List in a script-friendly format; add <code>-R</code> for recursive.</td></tr>
+              <tr><td><code>rclone tree remote:path</code></td><td>Show contents as a tree.</td></tr>
+              <tr><td><code>rclone size remote:path</code></td><td>Total object count and size.</td></tr>
+              <tr><td><code>rclone about remote:</code></td><td>Quota: used, free and total space.</td></tr>
+              <tr><td><code>rclone ncdu remote:path</code></td><td>Interactive disk-usage browser in the terminal.</td></tr>
+              <tr><td><code>rclone copy src dst</code></td><td>Copy new and changed files. Never deletes anything at the destination.</td></tr>
+              <tr><td><code>rclone copyto src/file dst/newname</code></td><td>Copy a single file to an exact path or name.</td></tr>
+              <tr class="warn"><td><code>rclone sync src dst</code></td><td>Make <em>dst</em> identical to <em>src</em>. <strong>Deletes</strong> extra files in dst. Try <code>--dry-run</code> first.</td></tr>
+              <tr><td><code>rclone bisync path1 path2</code></td><td>Two-way sync. The first run needs <code>--resync</code>.</td></tr>
+              <tr><td><code>rclone move src dst</code></td><td>Copy, then delete from the source.</td></tr>
+              <tr><td><code>rclone check src dst</code></td><td>Compare two locations and report differences.</td></tr>
+              <tr><td><code>rclone cat remote:file</code></td><td>Print a file to stdout.</td></tr>
+              <tr><td><code>rclone mkdir remote:path</code></td><td>Create a directory or bucket.</td></tr>
+              <tr class="warn"><td><code>rclone delete remote:path</code></td><td>Delete files under a path, keeping the directories.</td></tr>
+              <tr class="warn"><td><code>rclone purge remote:path</code></td><td>Delete a path and <strong>everything</strong> in it. Filters don't apply.</td></tr>
+              <tr><td><code>rclone dedupe remote:path</code></td><td>Find and handle duplicate files (useful on Google Drive).</td></tr>
+              <tr><td><code>rclone mount remote: X:</code></td><td>Mount a remote as a drive or folder. Add <code>--vfs-cache-mode writes</code> for apps that need it.</td></tr>
+              <tr><td><code>rclone serve http remote:</code></td><td>Serve a remote over HTTP. Also <code>webdav</code>, <code>sftp</code>, <code>s3</code>, <code>dlna</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FLAGS -->
+      <section id="flags" class="block">
+        <h2>Flags worth knowing</h2>
+        <div class="table-wrap">
+          <table class="ref" id="flag-table">
+            <thead><tr><th>Flag</th><th>Use it to…</th></tr></thead>
+            <tbody>
+              <tr><td><code>-n</code>, <code>--dry-run</code></td><td>See what would happen without changing anything.</td></tr>
+              <tr><td><code>-i</code>, <code>--interactive</code></td><td>Confirm each change before it's made.</td></tr>
+              <tr><td><code>-P</code>, <code>--progress</code></td><td>Show live transfer progress.</td></tr>
+              <tr><td><code>-v</code> / <code>-vv</code></td><td>More logging; <code>-vv</code> is debug level.</td></tr>
+              <tr><td><code>--log-file rclone.log</code></td><td>Write logs to a file (pair with <code>-v</code>).</td></tr>
+              <tr><td><code>--transfers 8</code></td><td>Number of parallel file transfers (default 4).</td></tr>
+              <tr><td><code>--checkers 16</code></td><td>Number of parallel checks (default 8).</td></tr>
+              <tr><td><code>--bwlimit 10M</code></td><td>Cap bandwidth. Supports timetables, e.g. <code>"08:00,512k 19:00,off"</code>.</td></tr>
+              <tr><td><code>--fast-list</code></td><td>Use fewer, larger listing calls. Faster on S3-like remotes, uses more memory.</td></tr>
+              <tr><td><code>--checksum</code></td><td>Compare by hash and size instead of modification time and size.</td></tr>
+              <tr><td><code>--size-only</code></td><td>Compare by size alone.</td></tr>
+              <tr><td><code>--update</code></td><td>Skip files that are newer at the destination.</td></tr>
+              <tr><td><code>--backup-dir remote:old</code></td><td>Move overwritten or deleted files here instead of losing them.</td></tr>
+              <tr><td><code>--track-renames</code></td><td>Detect renamed files during sync and rename instead of re-uploading.</td></tr>
+              <tr><td><code>--max-transfer 50G</code></td><td>Stop after transferring this much data.</td></tr>
+              <tr><td><code>--max-age 24h</code></td><td>Only consider files modified in the last 24 hours.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- FILTERS -->
+      <section id="filters" class="block">
+        <h2>Filtering</h2>
+        <div class="grid two">
+          <div class="card" data-search="exclude include pattern glob">
+            <h3>Include and exclude</h3>
+            <pre><code>rclone copy src dst --exclude "*.tmp" --exclude "node_modules/**"
+rclone copy src dst --include "*.{jpg,png}"</code></pre>
+            <p class="muted"><code>*</code> matches within a path segment; <code>**</code> matches across directories.</p>
+          </div>
+          <div class="card" data-search="filter from file rules">
+            <h3>A filter file</h3>
+            <pre><code># filters.txt — first match wins
+- .git/**
+- *.log
++ reports/**
+- *</code></pre>
+            <pre><code>rclone sync src dst --filter-from filters.txt</code></pre>
+          </div>
+          <div class="card" data-search="size age min max">
+            <h3>By size and age</h3>
+            <pre><code>rclone copy src dst --min-size 1M --max-size 2G
+rclone copy src dst --max-age 7d</code></pre>
+          </div>
+          <div class="card" data-search="dump filters debug test">
+            <h3>Test your filters</h3>
+            <pre><code>rclone ls src --filter-from filters.txt
+rclone sync src dst --filter-from filters.txt --dry-run -v</code></pre>
+            <p class="muted">Listing with the same filters shows exactly which files are in scope.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- RECIPES -->
+      <section id="recipes" class="block">
+        <h2>Recipes</h2>
+        <div class="grid two">
+          <div class="card" data-search="backup nightly versioned backup-dir date">
+            <h3>Nightly backup that keeps old versions</h3>
+            <pre><code>rclone sync /data b2:backups/current \
+  --backup-dir b2:backups/archive/$(date +%F) \
+  -v --log-file /var/log/rclone-backup.log</code></pre>
+          </div>
+          <div class="card" data-search="s3 to s3 migrate bucket cloud to cloud">
+            <h3>Copy between clouds</h3>
+            <pre><code>rclone copy s3:old-bucket gcs:new-bucket -P --transfers 16 --fast-list</code></pre>
+            <p class="muted">Data streams through your machine, so run it close to the source for speed.</p>
+          </div>
+          <div class="card" data-search="cron schedule linux">
+            <h3>Schedule with cron</h3>
+            <pre><code># crontab -e  — every day at 02:30
+30 2 * * * rclone sync /data remote:data -v --log-file $HOME/rclone.log</code></pre>
+          </div>
+          <div class="card" data-search="windows task scheduler schtasks schedule">
+            <h3>Schedule on Windows</h3>
+            <pre><code>schtasks /create /tn "rclone backup" /sc daily /st 02:30 ^
+  /tr "rclone sync C:\data remote:data --log-file C:\logs\rclone.log -v"</code></pre>
+          </div>
+          <div class="card" data-search="verify check integrity hash">
+            <h3>Verify a transfer</h3>
+            <pre><code>rclone check /data remote:data --one-way
+rclone check /data remote:data --download   # when hashes don't match across backends</code></pre>
+          </div>
+          <div class="card" data-search="mount windows drive letter vfs cache">
+            <h3>Mount as a drive letter on Windows</h3>
+            <pre><code>rclone mount gdrive: G: --vfs-cache-mode full</code></pre>
+            <p class="muted">Needs <a href="https://winfsp.dev/" rel="noopener">WinFsp</a> installed.</p>
+          </div>
+        </div>
+      </section>
+
+      <p id="no-results" class="no-results" hidden>Nothing matches that filter.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>
+        Unofficial notes. rclone is open source software by its authors; see
+        <a href="https://rclone.org" rel="noopener">rclone.org</a> and
+        <a href="https://github.com/rclone/rclone" rel="noopener">github.com/rclone/rclone</a>.
+      </p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
